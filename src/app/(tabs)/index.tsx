@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,6 +13,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 
 import ReporteItem from '@/components/ReporteItem';
 import { Colores } from '@/constants/colores';
+import { useSesion } from '@/context/SesionContext';
+import { obtenerPerfil } from '@/storage/perfil';
 import {
   cambiarEstadoReporte,
   crearReporte,
@@ -27,6 +29,7 @@ const categorias = ['Basura', 'Agua', 'Aire', 'Ruido', 'Otro'];
 
 export default function ReportesScreen() {
   const db = useSQLiteContext();
+  const { usuario } = useSesion();
   const [reportes, setReportes] = useState<Reporte[]>([]);
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState(categorias[0]);
@@ -36,12 +39,32 @@ export default function ReportesScreen() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
 
+  useEffect(() => {
+    let activo = true;
+    const cargarBarrio = async () => {
+      if (!usuario) return;
+      try {
+        const perfil = await obtenerPerfil(usuario.id);
+        if (activo) setBarrio(perfil.barrio);
+      } catch {
+        if (activo) setBarrio('');
+      }
+    };
+    void cargarBarrio();
+    return () => { activo = false; };
+  }, [usuario]);
+
   const cargar = useCallback(async () => {
+    if (!usuario) {
+      setReportes([]);
+      setCargando(false);
+      return;
+    }
     setCargando(true);
     try {
       const lista = filtroCategoria
-        ? await listarReportesPorCategoria(db, filtroCategoria)
-        : await listarReportes(db);
+        ? await listarReportesPorCategoria(db, usuario.id, filtroCategoria)
+        : await listarReportes(db, usuario.id);
       setReportes(lista);
       setError(null);
     } catch (e) {
@@ -49,7 +72,7 @@ export default function ReportesScreen() {
     } finally {
       setCargando(false);
     }
-  }, [db, filtroCategoria]);
+  }, [db, filtroCategoria, usuario]);
 
   useFocusEffect(
     useCallback(() => {
@@ -58,6 +81,7 @@ export default function ReportesScreen() {
   );
 
   const guardar = async () => {
+    if (!usuario) return;
     const datos = { titulo, categoria, barrio };
     const errorValidacion = validarReporte(datos);
     if (errorValidacion) {
@@ -68,7 +92,7 @@ export default function ReportesScreen() {
     setGuardando(true);
     setError(null);
     try {
-      await crearReporte(db, datos);
+      await crearReporte(db, usuario.id, datos);
       setTitulo('');
       await cargar();
     } catch (e) {
@@ -79,9 +103,10 @@ export default function ReportesScreen() {
   };
 
   const actualizarEstado = async (reporte: Reporte) => {
+    if (!usuario) return;
     setError(null);
     try {
-      await cambiarEstadoReporte(db, reporte.id, !reporte.resuelto);
+      await cambiarEstadoReporte(db, reporte.id, usuario.id, !reporte.resuelto);
       await cargar();
     } catch (e) {
       setError(`No se pudo actualizar el reporte. ${String(e)}`);
@@ -89,9 +114,10 @@ export default function ReportesScreen() {
   };
 
   const borrar = async (reporte: Reporte) => {
+    if (!usuario) return;
     setError(null);
     try {
-      await eliminarReporte(db, reporte.id);
+      await eliminarReporte(db, reporte.id, usuario.id);
       await cargar();
     } catch (e) {
       setError(`No se pudo eliminar el reporte. ${String(e)}`);
@@ -107,7 +133,7 @@ export default function ReportesScreen() {
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View>
-          <Text style={styles.encabezado}>Cuida tu comunidad</Text>
+          <Text style={styles.encabezado}>Hola, {usuario?.nombre ?? 'comunidad'}</Text>
           <Text style={styles.subtitulo}>Registra un problema ambiental de tu barrio.</Text>
 
           <View style={styles.formulario}>
