@@ -18,6 +18,7 @@ import {
   crearReporte,
   eliminarReporte,
   listarReportes,
+  listarReportesPorCategoria,
   validarReporte,
   type Reporte,
 } from '@/db/reportes';
@@ -29,6 +30,7 @@ export default function ReportesScreen() {
   const [reportes, setReportes] = useState<Reporte[]>([]);
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState(categorias[0]);
+  const [filtroCategoria, setFiltroCategoria] = useState<string | null>(null);
   const [barrio, setBarrio] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -37,7 +39,9 @@ export default function ReportesScreen() {
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const lista = await listarReportes(db);
+      const lista = filtroCategoria
+        ? await listarReportesPorCategoria(db, filtroCategoria)
+        : await listarReportes(db);
       setReportes(lista);
       setError(null);
     } catch (e) {
@@ -45,7 +49,7 @@ export default function ReportesScreen() {
     } finally {
       setCargando(false);
     }
-  }, [db]);
+  }, [db, filtroCategoria]);
 
   useFocusEffect(
     useCallback(() => {
@@ -168,13 +172,35 @@ export default function ReportesScreen() {
             </Pressable>
           </View>
           <Text style={styles.tituloLista}>Reportes de la comunidad</Text>
+          <View style={styles.filtros} accessibilityLabel="Filtrar reportes por categoría">
+            {[{ etiqueta: 'Todas', valor: null }, ...categorias.map((opcion) => ({ etiqueta: opcion, valor: opcion }))].map((opcion) => {
+              const seleccionada = filtroCategoria === opcion.valor;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: seleccionada }}
+                  key={opcion.etiqueta}
+                  onPress={() => setFiltroCategoria(opcion.valor)}
+                  style={[styles.chip, seleccionada && styles.chipSeleccionado]}
+                >
+                  <Text style={[styles.textoChip, seleccionada && styles.textoChipSeleccionado]}>
+                    {opcion.etiqueta}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       }
       ListEmptyComponent={
         cargando ? (
           <ActivityIndicator color={Colores.primario} style={styles.cargando} />
         ) : (
-          <Text style={styles.vacio}>Todavía no hay reportes. ¡Crea el primero!</Text>
+          <Text style={styles.vacio}>
+            {filtroCategoria
+              ? `No hay reportes de la categoría ${filtroCategoria}.`
+              : 'Todavía no hay reportes. ¡Crea el primero!'}
+          </Text>
         )
       }
       renderItem={({ item }) => (
@@ -242,6 +268,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  filtros: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
   },
   chip: {
     borderColor: Colores.borde,

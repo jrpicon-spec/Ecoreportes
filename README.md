@@ -54,3 +54,18 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Persistencia de reportes y filtro por categoría
+
+EcoReporte usa SQLite mediante `expo-sqlite` para conservar los reportes en el dispositivo. La base `ecoreporte.db` se abre desde `src/app/_layout.tsx`, y `src/db/database.ts` crea la tabla `reportes` durante la migración inicial. SQLite mantiene esos datos al cerrar y volver a abrir la aplicación.
+
+La pantalla `src/app/index.tsx` permite elegir **Todas** o una categoría. Para una categoría específica, `src/db/reportes.ts` consulta solo las filas correspondientes:
+
+```ts
+SELECT id, titulo, categoria, barrio, resuelto, creado_en
+FROM reportes
+WHERE categoria = ?
+ORDER BY id DESC
+```
+
+El valor seleccionado se envía como parámetro (`?`) a `getAllAsync`, en vez de insertarse dentro del texto SQL. Así SQLite filtra los datos guardados y la lista muestra los reportes de esa categoría. El filtro resulta útil para localizar con rapidez problemas ambientales de un tipo concreto, incluso después de reiniciar la aplicación.

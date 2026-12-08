@@ -38,6 +38,17 @@ export async function listarReportes(db: SQLiteDatabase): Promise<Reporte[]> {
   return filas.map((fila) => ({ ...fila, resuelto: fila.resuelto === 1 }));
 }
 
+export async function listarReportesPorCategoria(
+  db: SQLiteDatabase,
+  categoria: string
+): Promise<Reporte[]> {
+  const filas = await db.getAllAsync<ReporteFila>(
+    'SELECT id, titulo, categoria, barrio, resuelto, creado_en FROM reportes WHERE categoria = ? ORDER BY id DESC',
+    categoria
+  );
+  return filas.map((fila) => ({ ...fila, resuelto: fila.resuelto === 1 }));
+}
+
 export async function crearReporte(
   db: SQLiteDatabase,
   reporte: ReporteNuevo
